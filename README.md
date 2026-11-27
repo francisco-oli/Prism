@@ -22,6 +22,19 @@ Calling the model on every request is slow and costly, so the server caches resu
 
 If the key already exists, the server returns the stored result. If not, it calls Gemini and stores the response. Two users with different profiles never share a result for the same food, but repeated identical requests skip the model call.
 
+## Alternatives agent
+
+When a food isn't a good fit, Prism can suggest better options in the same category. A soda gets compared with other drinks, not with salads. This runs as an AI agent on the FastAPI server at `POST /agent/alternatives`, built with LangGraph and Gemini.
+
+The agent works in a loop: Gemini decides which tool to call, reads the result, and repeats until it has enough to answer. A step limit stops it from looping forever. A final step turns its findings into a fixed response format.
+
+It has two tools, both backed by Open Food Facts:
+
+- **`search_food_categories`** finds the category of a food that was typed in rather than scanned, so it has no category yet.
+- **`search_products_in_category`** lists real products in a category, with their brand, Nutri-Score and macros per 100 g.
+
+Each suggestion comes back with its name, category, macros per 100 g, and a short reason it suits your goals. If the agent picks a real product it found, the server swaps in that product's actual data, so the numbers aren't the model's guesses. If Open Food Facts is unavailable, the agent still answers, using its own estimates.
+
 ## Project structure
 
 ```
@@ -30,49 +43,7 @@ backend/     Server, original version (Next.js)
 backend-py/  Server, Python port (FastAPI)
 ```
 
-Both servers expose the same `POST /api/analyze` endpoint and use the same Firestore cache, so the app works with either one.
-
-## Running locally
-
-You need your own Gemini API key and a Firebase service account file. Neither is included in this repo.
-
-### Server (FastAPI)
-
-```bash
-cd backend-py
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env
-```
-
-Add your Gemini key to `.env` and place `serviceAccountKey.json` in the `backend-py` folder. Then start the server:
-
-```bash
-uvicorn app.main:app --host 0.0.0.0 --port 3000 --env-file .env
-```
-
-
-### Server (Next.js)
-
-```bash
-cd backend
-npm install
-cp .env.example .env.local
-npm run dev
-```
-
-Add your Gemini key to `.env.local` and place `serviceAccountKey.json` in the `backend` folder.
-
-### Mobile app
-
-```bash
-cd app
-npm install
-npx expo start
-```
-
-Set `BACKEND_URL` in `app/src/api.ts` to the address of your server.
+Both servers expose the same `POST /api/analyze` endpoint and use the same Firestore cache, so the app works with either one. The alternatives agent is only on the FastAPI server.
 
 ## Deploying the FastAPI server to AWS
 
@@ -93,4 +64,6 @@ Do not put keys in the zip or the Docker image.
 - Server: FastAPI (Python), Next.js
 - Database: Firebase Firestore
 - LLM: Google Gemini
+- Agent: LangGraph, LangChain
+- Food data: Open Food Facts
 - Cloud Hosting: AWS Elastic Beanstalk
