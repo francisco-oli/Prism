@@ -1,20 +1,18 @@
-from collections import Counter
+import json
+from typing import Annotated, Optional
 
-import httpx
 from langchain.chat_models import init_chat_model
-from langgraph.graph import StateGraph, START, END
+from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
+from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
+from langgraph.prebuilt import ToolNode, tools_condition
+from pydantic import BaseModel
 from typing_extensions import TypedDict
-from typing import Annotated
 
-from app.agents.alternatives.schemas import AlternativesResponse, AlternativesRequest
-from app.agents.alternatives.prompts import ALTERNATIVES_PROMPT
+from app.agents.alternatives.prompts import SYSTEM_PROMPT, build_user_prompt
+from app.agents.alternatives.schemas import Alternative, AlternativesRequest, AlternativesResponse, Macros
+from app.agents.alternatives.tools import PRODUCT_SEARCH_TOOL, TOOLS
 from app.config import GEMINI_API_KEY, MODEL_NAME
-
-
-
-print("KEY LOADED:", GEMINI_API_KEY is not None and GEMINI_API_KEY != "")
-
 
 llm = init_chat_model(
     MODEL_NAME,
@@ -23,88 +21,126 @@ llm = init_chat_model(
 )
 
 
+class Choice(BaseModel):
+    # Only to identify which searched product was picked; not sent to the app
+    barcode: Optional[str] = None
+    name: str
+    category: Optional[str] = None
+    subcategory: Optional[str] = None
+    macros: Macros
+    reason: str
+
+
+class FinalAnswer(BaseModel):
+    """What the model fills in. For a product the tools returned, its name, category,
+    subcategory and macros are replaced with the real Open Food Facts data; the model's own
+    values are only kept (as estimates) for foods that aren't a searched product."""
+    choices: list[Choice]
+
+
+# The agent node sees the tools and may call them; the respond node only formats the answer
+llm_with_tools = llm.bind_tools(TOOLS)
+structured_llm = llm.with_structured_output(FinalAnswer)
+
+
 class State(TypedDict):
     messages: Annotated[list, add_messages]
+    result: AlternativesResponse
 
 
-def chatbot(state: State):
-    return {"messages": [llm.invoke(state["messages"])]}
+async def agent(state: State):
+    return {"messages": [await llm_with_tools.ainvoke(state["messages"])]}
 
 
+def products_seen(messages: list) -> dict:
+    """Every product the product-search tool returned in this run, keyed by barcode."""
+    products = {}
+    for m in messages:
+        if isinstance(m, ToolMessage) and m.name == PRODUCT_SEARCH_TOOL:
+            try:
+                result = json.loads(m.content)
+            except (TypeError, ValueError):
+                continue
+            for p in result.get("products", []):
+                products[p["barcode"]] = p
+    return products
+
+
+async def respond(state: State):
+    instruction = HumanMessage(
+        "Give your final list of alternatives in the required format. For a product from the "
+        "search results, copy its exact barcode. For any other food, leave the barcode empty and "
+        "estimate its typical macros per 100 g and its Open Food Facts category and subcategory tags."
+    )
+    answer = await structured_llm.ainvoke(state["messages"] + [instruction])
+
+    products = products_seen(state["messages"])
+    by_name = {p["name"].strip().lower(): p for p in products.values()}
+    alternatives, matched = [], 0
+    for choice in answer.choices:
+        # Barcode first; the exact name as a fallback in case the model mangled the barcode
+        product = products.get((choice.barcode or "").strip()) or by_name.get(choice.name.strip().lower())
+        if product:
+            matched += 1
+            alternatives.append(Alternative(
+                name=product["name"],
+                category=product["category"],
+                subcategory=product["subcategory"],
+                macros=product["macros"],
+                reason=choice.reason,
+            ))
+        else:
+            alternatives.append(Alternative(
+                name=choice.name,
+                category=choice.category,
+                subcategory=choice.subcategory,
+                macros=choice.macros,
+                reason=choice.reason,
+            ))
+    print(f"Alternatives: {matched} real products, {len(alternatives) - matched} estimated "
+          f"({len(products)} products returned by search)")
+    return {"result": AlternativesResponse(alternatives=alternatives)}
+
+
+# START -> agent -> (tool calls? -> tools -> agent ...) -> respond -> END
 graph_builder = StateGraph(State)
-graph_builder.add_node("chatbot", chatbot)
-graph_builder.add_edge(START, "chatbot")
-graph_builder.add_edge("chatbot", END)
+graph_builder.add_node("agent", agent)
+graph_builder.add_node("tools", ToolNode(TOOLS))
+graph_builder.add_node("respond", respond)
+graph_builder.add_edge(START, "agent")
+# tools_condition routes to "tools" when the last message has tool calls, otherwise to END,
+# which is mapped here to the respond node
+graph_builder.add_conditional_edges("agent", tools_condition, {"tools": "tools", END: "respond"})
+graph_builder.add_edge("tools", "agent")
+graph_builder.add_edge("respond", END)
 graph = graph_builder.compile()
 
 
-OFF_SEARCH_URL = "https://search.openfoodfacts.org/search"
-OFF_TAXONOMY_URL = "https://world.openfoodfacts.org/api/v2/taxonomy"
-# Open Food Facts asks API users to identify their app
-OFF_HEADERS = {"User-Agent": "Prism/0.1"}
-
-
-async def search_category_candidates(food_name: str, page_size: int = 50):
-    """Search Open Food Facts for products matching food_name and count their categories.
-
-    Returns (categories, subcategories), each a list of (tag, product_count) pairs, most
-    common first. Same rule as the app's barcode scan: a product's subcategory is its most
-    specific known category, and its category is that subcategory's parent.
-    """
-    async with httpx.AsyncClient(headers=OFF_HEADERS, timeout=10) as client:
-        search = await client.get(OFF_SEARCH_URL, params={
-            "q": food_name,
-            "page_size": page_size,
-            "fields": "categories_tags",
-            "langs": "en",
-        })
-        search.raise_for_status()
-        hits = [hit.get("categories_tags") or [] for hit in search.json().get("hits", [])]
-
-        # The taxonomy API returns {} for tags that aren't real categories, and parents for the rest
-        tags = sorted({tag for hit in hits for tag in hit})
-        taxonomy = {}
-        for i in range(0, len(tags), 50):
-            response = await client.get(OFF_TAXONOMY_URL, params={
-                "tagtype": "categories",
-                "fields": "name,parents",
-                "tags": ",".join(tags[i:i + 50]),
-            })
-            response.raise_for_status()
-            taxonomy.update(response.json())
-
-    categories, subcategories = Counter(), Counter()
-    for hit in hits:
-        known = [tag for tag in hit if taxonomy.get(tag)]
-        if not known:
-            continue
-
-        subcategory = known[-1]
-        parents = taxonomy[subcategory].get("parents", [])
-        broader = known[:-1]
-        category = next((tag for tag in reversed(broader) if tag in parents), broader[-1] if broader else None)
-
-        subcategories[subcategory] += 1
-        if category:
-            categories[category] += 1
-
-    return categories.most_common(), subcategories.most_common()
-
-
 async def run_alternatives_agent(req: AlternativesRequest) -> AlternativesResponse:
-
-    category = req.data.category
-    subcategory = req.data.subcategory
-
-    if (not category or not subcategory) and req.data.name:
-        categories, subcategories = await search_category_candidates(req.data.name)
-        print("Candidate categories:", categories)
-        print("Candidate subcategories:", subcategories)
-
-    return AlternativesResponse(alternatives=[])
+    state = await graph.ainvoke(
+        {"messages": [SystemMessage(SYSTEM_PROMPT), HumanMessage(build_user_prompt(req.data))]},
+        # Caps the agent <-> tools loop so a confused model can't loop forever. Each tool round
+        # is 2 steps, so 14 leaves room for a few lookups (categories, subcategory, category)
+        {"recursion_limit": 14},
+    )
+    return state["result"]
 
 
 if __name__ == "__main__":
-    state = graph.invoke({"messages": [{"role": "user", "content": ALTERNATIVES_PROMPT}]})
+    import asyncio
+
+    from app.schemas import ScannedData, UserProfile
+
+    sample = AlternativesRequest(data=ScannedData(
+        name="Snickers bar",
+        calories=250, protein_g=4, carbs_g=33, fat_g=12,
+        ingredients=["milk chocolate", "peanuts", "corn syrup", "sugar"],
+        userProfile=UserProfile(language="English", goals=["Fat Loss"], activityLevel="Active"),
+    ))
+    state = asyncio.run(graph.ainvoke(
+        {"messages": [SystemMessage(SYSTEM_PROMPT), HumanMessage(build_user_prompt(sample.data))]},
+        {"recursion_limit": 14},
+    ))
     for m in state["messages"]:
-        print(type(m).__name__, ":", m.text)
+        print(type(m).__name__, ":", m.content, getattr(m, "tool_calls", ""))
+    print("\nRESULT:", state["result"].model_dump_json(indent=2))

@@ -6,11 +6,16 @@ import {
   TouchableOpacity, 
   ScrollView, 
   Platform,
-  SafeAreaView,
   TextInput,
   KeyboardAvoidingView
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { saveUserProfile } from '../storage';
+import Logo from '../components/Logo';
+import { Button, OptionCard } from '../components/ui';
+import { ACTIVITY_OPTIONS, DEPTH_OPTIONS, GOAL_OPTIONS } from '../options';
+import { colors, fonts, radius, type } from '../theme';
+
 
 interface OnboardingProps {
   onComplete: () => void;
@@ -62,48 +67,46 @@ export default function OnboardingScreen({ onComplete }: OnboardingProps) {
     }
   };
 
+
   const renderProgressBar = () => (
     <View style={styles.progressContainer}>
-      <View style={[styles.progressDot, currentStep >= 1 && currentStep < 5 ? styles.progressActive : null]} />
-      <View style={[styles.progressDot, currentStep >= 2 && currentStep < 5 ? styles.progressActive : null]} />
-      <View style={[styles.progressDot, currentStep >= 3 && currentStep < 5 ? styles.progressActive : null]} />
-      <View style={[styles.progressDot, currentStep >= 4 && currentStep < 5 ? styles.progressActive : null]} />
+      {[1, 2, 3, 4].map(step => (
+        <View key={step} style={[styles.progressDot, currentStep >= step && currentStep < 5 ? styles.progressActive : null]} />
+      ))}
     </View>
   );
 
   const renderWelcome = () => (
     <View style={styles.stepContainer}>
       <View style={styles.welcomeHeader}>
-        <Text style={styles.logoIcon}>🌿</Text>
-        <Text style={styles.welcomeTitle}>Welcome to Prism</Text>
+        <Logo variant="stacked" height={190} />
+        <Text style={styles.tagline}>Small steps.{'\n'}Better nutrition.</Text>
         <Text style={styles.welcomeSubtitle}>
           Your personal guide to eating well, feeling great, and understanding food.
         </Text>
       </View>
 
-      <Text style={styles.sectionLabel}>CHOOSE YOUR LANGUAGE</Text>
+      <Text style={styles.sectionLabel}>Choose your language</Text>
       
       {/* We reduce the bottom margin here so the note fits nicely below it */}
       <View style={[styles.languageRow, language === 'Português' ? { marginBottom: 16 } : {}]}>
-        <TouchableOpacity 
-          style={[styles.languageCard, language === 'English' && styles.cardActive]}
-          onPress={() => setLanguage('English')}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.flagIcon}>🇬🇧</Text>
-          <Text style={[styles.cardTitle, language === 'English' && styles.textWhite]}>English</Text>
-          {language === 'English' && <Text style={styles.checkmark}>✓</Text>}
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.languageCard, language === 'Português' && styles.cardActive]}
-          onPress={() => setLanguage('Português')}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.flagIcon}>🇵🇹</Text>
-          <Text style={[styles.cardTitle, language === 'Português' && styles.textWhite]}>Português</Text>
-          {language === 'Português' && <Text style={styles.checkmark}>✓</Text>}
-        </TouchableOpacity>
+        {[
+          { id: 'English', flag: '🇬🇧' },
+          { id: 'Português', flag: '🇵🇹' },
+        ].map(lang => {
+          const isSelected = language === lang.id;
+          return (
+            <TouchableOpacity 
+              key={lang.id}
+              style={[styles.languageCard, isSelected && styles.cardActive]}
+              onPress={() => setLanguage(lang.id)}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.flagIcon}>{lang.flag}</Text>
+              <Text style={[styles.cardTitle, isSelected && styles.textOnDark]}>{lang.id}</Text>
+            </TouchableOpacity>
+          );
+        })}
       </View>
 
       {language === 'Português' && (
@@ -114,20 +117,14 @@ export default function OnboardingScreen({ onComplete }: OnboardingProps) {
         </View>
       )}
 
-      <TouchableOpacity 
-        style={[styles.nextButton, !language && styles.buttonDisabled]} 
-        onPress={handleNext} 
-        disabled={!language}
-      >
-        <Text style={styles.nextButtonText}>Continue</Text>
-      </TouchableOpacity>
+      <Button title="Get started" icon="arrow-forward" onPress={handleNext} disabled={!language} style={styles.nextButton} />
     </View>
   );
 
   const renderStep1 = () => (
     <View style={styles.stepContainer}>
       {renderProgressBar()}
-      <Text style={styles.stepIndicator}>STEP 1 OF 4</Text>
+      <Text style={styles.stepIndicator}>Step 1 of 4</Text>
       <Text style={styles.stepTitle}>What should we call you?</Text>
       <Text style={styles.stepSubtitle}>Your preferred name or nickname.</Text>
 
@@ -136,162 +133,103 @@ export default function OnboardingScreen({ onComplete }: OnboardingProps) {
         value={name} 
         onChangeText={setName} 
         placeholder="e.g. Alex" 
-        placeholderTextColor="#A0B298"
+        placeholderTextColor={colors.textFaint}
         autoFocus
       />
 
-      <TouchableOpacity 
-        style={[styles.nextButton, !name.trim() && styles.buttonDisabled]} 
-        onPress={handleNext}
-        disabled={!name.trim()}
-      >
-        <Text style={styles.nextButtonText}>Continue</Text>
-      </TouchableOpacity>
+      <Button title="Continue" icon="arrow-forward" onPress={handleNext} disabled={!name.trim()} style={styles.nextButton} />
     </View>
   );
 
   const renderStep2 = () => (
     <View style={styles.stepContainer}>
       {renderProgressBar()}
-      <Text style={styles.stepIndicator}>STEP 2 OF 4</Text>
+      <Text style={styles.stepIndicator}>Step 2 of 4</Text>
       <Text style={styles.stepTitle}>What are you hoping food can help you with?</Text>
       <Text style={styles.stepSubtitle}>Pick one or more.</Text>
 
       <View style={styles.optionsList}>
-        {[
-          { id: 'Eat more balanced meals', icon: '🥗' },
-          { id: 'Build muscle', icon: '💪' },
-          { id: 'Lose body fat', icon: '⚖️' },
-          { id: 'Feel fuller', icon: '🥣' },
-          { id: 'Understand nutrition better', icon: '🧠' }
-        ].map(item => {
-          const isSelected = goals.includes(item.id);
-          return (
-            <TouchableOpacity 
-              key={item.id}
-              style={[styles.optionCard, isSelected && styles.cardActive]}
-              onPress={() => toggleGoal(item.id)}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.optionIcon}>{item.icon}</Text>
-              <Text style={[styles.optionText, isSelected && styles.textWhite]}>{item.id}</Text>
-            </TouchableOpacity>
-          );
-        })}
+        {GOAL_OPTIONS.map(item => (
+          <OptionCard
+            key={item.id}
+            label={item.id}
+            icon={item.icon}
+            selected={goals.includes(item.id)}
+            onPress={() => toggleGoal(item.id)}
+          />
+        ))}
       </View>
 
-      <TouchableOpacity 
-        style={[styles.nextButton, goals.length === 0 && styles.buttonDisabled]} 
-        onPress={handleNext}
-        disabled={goals.length === 0}
-      >
-        <Text style={styles.nextButtonText}>Continue</Text>
-      </TouchableOpacity>
+      <Button title="Continue" icon="arrow-forward" onPress={handleNext} disabled={goals.length === 0} style={styles.nextButton} />
     </View>
   );
 
   const renderStep3 = () => (
     <View style={styles.stepContainer}>
       {renderProgressBar()}
-      <Text style={styles.stepIndicator}>STEP 3 OF 4</Text>
+      <Text style={styles.stepIndicator}>Step 3 of 4</Text>
       <Text style={styles.stepTitle}>How active are you on a typical week?</Text>
+      <Text style={styles.stepSubtitle}>Pick the one closest to you.</Text>
 
       <View style={styles.optionsList}>
-        {[
-          { id: 'Mostly sedentary', icon: '🌱', desc: 'Mostly sitting, little intentional exercise.' },
-          { id: 'Lightly active', icon: '🚶', desc: 'I walk regularly and/or exercise occasionally.' },
-          { id: 'Active', icon: '🏋️', desc: 'I exercise several times a week.' },
-          { id: 'Very active', icon: '🔥', desc: 'I train frequently or have a physically demanding lifestyle.' },
-          { id: 'Highly active', icon: '🏆', desc: 'Training/performance is a major part of my life.' }
-        ].map(item => {
-          const isSelected = activityLevel === item.id;
-          return (
-            <TouchableOpacity 
-              key={item.id}
-              style={[styles.optionCardTall, isSelected && styles.cardActive]}
-              onPress={() => setActivityLevel(item.id)}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.optionIcon}>{item.icon}</Text>
-              <View style={styles.optionTextContainer}>
-                <Text style={[styles.optionText, isSelected && styles.textWhite]}>{item.id}</Text>
-                <Text style={[styles.optionDesc, isSelected && styles.textWhiteMedium]}>{item.desc}</Text>
-              </View>
-            </TouchableOpacity>
-          );
-        })}
+        {ACTIVITY_OPTIONS.map(item => (
+          <OptionCard
+            key={item.id}
+            label={item.id}
+            icon={item.icon}
+            description={item.desc}
+            selected={activityLevel === item.id}
+            onPress={() => setActivityLevel(item.id)}
+          />
+        ))}
       </View>
 
-      <TouchableOpacity 
-        style={[styles.nextButton, !activityLevel && styles.buttonDisabled]} 
-        onPress={handleNext}
-        disabled={!activityLevel}
-      >
-        <Text style={styles.nextButtonText}>Continue</Text>
-      </TouchableOpacity>
+      <Button title="Continue" icon="arrow-forward" onPress={handleNext} disabled={!activityLevel} style={styles.nextButton} />
     </View>
   );
 
   const renderStep4 = () => (
     <View style={styles.stepContainer}>
       {renderProgressBar()}
-      <Text style={styles.stepIndicator}>STEP 4 OF 4</Text>
+      <Text style={styles.stepIndicator}>Step 4 of 4</Text>
       <Text style={styles.stepTitle}>How do you want us to explain things?</Text>
       <Text style={styles.stepSubtitle}>We'll adjust how deep we go on each topic.</Text>
 
       <View style={styles.optionsList}>
-        {[
-          { id: 'Keep it simple', icon: '⚡' },
-          { id: 'Give me some context', icon: '💬' },
-          { id: 'Give me the hidden details', icon: '🔍' }
-        ].map(item => {
-          const isSelected = explanationDepth === item.id;
-          return (
-            <TouchableOpacity 
-              key={item.id}
-              style={[styles.optionCard, isSelected && styles.cardActive]}
-              onPress={() => setExplanationDepth(item.id)}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.optionIcon}>{item.icon}</Text>
-              <Text style={[styles.optionText, isSelected && styles.textWhite]}>{item.id}</Text>
-            </TouchableOpacity>
-          );
-        })}
+        {DEPTH_OPTIONS.map(item => (
+          <OptionCard
+            key={item.id}
+            label={item.id}
+            icon={item.icon}
+            selected={explanationDepth === item.id}
+            onPress={() => setExplanationDepth(item.id)}
+          />
+        ))}
       </View>
 
-      <TouchableOpacity 
-        style={[styles.nextButton, !explanationDepth && styles.buttonDisabled]} 
-        onPress={handleNext}
-        disabled={!explanationDepth}
-      >
-        <Text style={styles.nextButtonText}>Complete Setup</Text>
-      </TouchableOpacity>
+      <Button title="Complete setup" icon="checkmark" onPress={handleNext} disabled={!explanationDepth} style={styles.nextButton} />
     </View>
   );
 
   const renderStep5 = () => (
-    <View style={[styles.stepContainer, { justifyContent: 'center', alignItems: 'center', marginTop: 60 }]}>
-      <Text style={styles.logoIcon}>👋</Text>
+    <View style={[styles.stepContainer, styles.doneContainer]}>
+      <View style={styles.doneBadge}>
+        <Logo variant="monoSymbol" height={88} color={colors.onDark} />
+      </View>
       <Text style={styles.welcomeTitle}>Nice to meet you,</Text>
-      <Text style={[styles.welcomeTitle, { color: '#508933' }]}>{name.trim() || 'User'}!</Text>
-      <Text style={[styles.welcomeSubtitle, { marginTop: 16 }]}>
-        Your profile is perfectly set up. Let's get to your dashboard.
+      <Text style={[styles.welcomeTitle, { color: colors.leaf }]}>{name.trim() || 'User'}!</Text>
+      <Text style={[styles.welcomeSubtitle, { marginTop: 12 }]}>
+        Your profile is all set. Let's start with your first food.
       </Text>
 
-      <TouchableOpacity 
-        style={[styles.nextButton, { width: '100%', marginTop: 60 }]} 
-        onPress={onComplete}
-      >
-        <Text style={styles.nextButtonText}>Go to Dashboard</Text>
-      </TouchableOpacity>
+      <Button title="Go to dashboard" icon="arrow-forward" onPress={onComplete} style={[styles.nextButton, { width: '100%', marginTop: 48 }]} />
     </View>
   );
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           {currentStep === 0 && renderWelcome()}
           {currentStep === 1 && renderStep1()}
           {currentStep === 2 && renderStep2()}
@@ -305,64 +243,81 @@ export default function OnboardingScreen({ onComplete }: OnboardingProps) {
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#FFFBF5' },
-  scroll: { paddingHorizontal: 24, paddingBottom: 40, paddingTop: 20, flexGrow: 1 },
+  safeArea: { flex: 1, backgroundColor: colors.background },
+  scroll: { paddingHorizontal: 24, paddingBottom: 32, paddingTop: 20, flexGrow: 1 },
   stepContainer: { flex: 1 },
 
-  progressContainer: { flexDirection: 'row', justifyContent: 'center', marginBottom: 24, gap: 6 },
-  progressDot: { width: 12, height: 6, borderRadius: 3, backgroundColor: '#DDF0CF' },
-  progressActive: { width: 24, backgroundColor: '#2E5316' },
+  progressContainer: { flexDirection: 'row', justifyContent: 'center', marginBottom: 28, gap: 6 },
+  progressDot: { width: 12, height: 6, borderRadius: 3, backgroundColor: colors.mintStrong },
+  progressActive: { width: 28, backgroundColor: colors.forest },
 
-  welcomeHeader: { alignItems: 'center', marginTop: 40, marginBottom: 40 },
-  logoIcon: { fontSize: 64, marginBottom: 16 },
-  welcomeTitle: { fontSize: 36, fontWeight: '900', color: '#1B3113', fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif', textAlign: 'center', marginBottom: 12 },
-  welcomeSubtitle: { fontSize: 16, color: '#607952', textAlign: 'center', lineHeight: 24, fontWeight: '500', paddingHorizontal: 20 },
+  welcomeHeader: { alignItems: 'center', marginTop: 24, marginBottom: 36 },
+  tagline: { ...type.display, fontSize: 28, lineHeight: 36, textAlign: 'center', marginTop: 28 },
+  welcomeTitle: { ...type.display, textAlign: 'center' },
+  welcomeSubtitle: { ...type.caption, fontSize: 15, lineHeight: 23, textAlign: 'center', marginTop: 12, paddingHorizontal: 12 },
   
-  sectionLabel: { fontSize: 12, fontWeight: '800', color: '#A0B298', textAlign: 'center', letterSpacing: 1.5, marginBottom: 20 },
+  sectionLabel: { ...type.eyebrow, color: colors.textFaint, textAlign: 'center', marginBottom: 16 },
   
-  stepIndicator: { fontSize: 12, fontWeight: '800', color: '#508933', marginBottom: 8, letterSpacing: 1, textTransform: 'uppercase' },
-  stepTitle: { fontSize: 32, fontWeight: '900', color: '#1B3113', fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif', marginBottom: 8, lineHeight: 38 },
-  stepSubtitle: { fontSize: 15, color: '#A0B298', fontWeight: '500', marginBottom: 24 },
+  stepIndicator: { ...type.eyebrow, marginBottom: 8 },
+  stepTitle: { ...type.title, fontSize: 28, lineHeight: 36, marginBottom: 8 },
+  stepSubtitle: { ...type.caption, fontSize: 15, marginBottom: 24 },
 
-  languageRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 16, marginBottom: 40 },
-  optionsList: { gap: 12, marginBottom: 40 },
+  languageRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 14, marginBottom: 36 },
+  optionsList: { gap: 10, marginBottom: 32 },
 
-  textInputFull: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#DDF0CF', borderRadius: 16, padding: 20, fontSize: 18, color: '#1B3113', fontWeight: '600', marginTop: 10 },
-  languageCard: { flex: 1, backgroundColor: '#F1F7EE', borderRadius: 20, padding: 24, alignItems: 'center', minHeight: 140, justifyContent: 'center' },
-  optionCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F1F7EE', borderRadius: 16, padding: 20 },
-  optionCardTall: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F1F7EE', borderRadius: 16, padding: 20, minHeight: 80 },
-  
-  cardActive: { backgroundColor: '#2E5316' },
-  
-  flagIcon: { fontSize: 32, marginBottom: 12 },
-  optionIcon: { fontSize: 24, marginRight: 16 },
-  
-  cardTitle: { fontSize: 16, fontWeight: '700', color: '#1B3113' },
-  optionTextContainer: { flex: 1 },
-  optionText: { fontSize: 16, fontWeight: '700', color: '#1B3113' },
-  optionDesc: { fontSize: 13, color: '#A0B298', fontWeight: '500', marginTop: 4 },
-  
-  textWhite: { color: '#FFFFFF' },
-  textWhiteMedium: { color: 'rgba(255,255,255,0.8)' },
-  checkmark: { color: '#FFF', fontSize: 12, marginTop: 8 },
+  textInputFull: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.lg,
+    paddingHorizontal: 20,
+    paddingVertical: 18,
+    fontFamily: fonts.medium,
+    fontSize: 18,
+    color: colors.text,
+    marginTop: 8,
+    marginBottom: 32,
+  },
+  languageCard: {
+    flex: 1,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.xl,
+    padding: 20,
+    alignItems: 'center',
+    minHeight: 120,
+    justifyContent: 'center',
+  },
+  cardActive: { backgroundColor: colors.forest, borderColor: colors.forest },
+  flagIcon: { fontSize: 32, marginBottom: 10 },
+  cardTitle: { fontFamily: fonts.semibold, fontSize: 16, color: colors.text },
+  textOnDark: { color: colors.onDark },
 
-  nextButton: { backgroundColor: '#1B3113', paddingVertical: 18, borderRadius: 30, alignItems: 'center', marginTop: 'auto' },
-  buttonDisabled: { backgroundColor: '#DDF0CF' },
-  nextButtonText: { color: '#FFFFFF', fontSize: 16, fontWeight: 'bold' },
+  nextButton: { marginTop: 'auto' },
+
+  doneContainer: { justifyContent: 'center', alignItems: 'center', marginTop: 40 },
+  doneBadge: {
+    width: 150,
+    height: 150,
+    borderRadius: 75,
+    backgroundColor: colors.forest,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 32,
+  },
 
   portugueseNoticeBox: {
-    backgroundColor: '#F1F7EE',
-    borderWidth: 1,
-    borderColor: '#DDF0CF',
+    backgroundColor: colors.mint,
     padding: 16,
-    borderRadius: 16,
+    borderRadius: radius.md,
     marginBottom: 24,
   },
   portugueseNoticeText: {
-    color: '#4B7B2E',
+    fontFamily: fonts.medium,
+    color: colors.forest,
     fontSize: 13,
     lineHeight: 20,
     textAlign: 'center',
-    fontWeight: '600',
   },
 });

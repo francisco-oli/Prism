@@ -9,8 +9,12 @@ import {
   Alert
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
+import { Ionicons } from '@expo/vector-icons';
 import { getUserProfile, saveUserProfile, UserProfile } from '../storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Button, OptionCard, ScreenHeader } from '../components/ui';
+import { ACTIVITY_OPTIONS, DEPTH_OPTIONS, GOAL_OPTIONS } from '../options';
+import { colors, fonts, radius, shadow, type } from '../theme';
 
 export default function ProfileScreen() {
   // Full profile state to ensure we don't overwrite unrelated data (like name or macros)
@@ -70,31 +74,38 @@ export default function ProfileScreen() {
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         
-        <View style={styles.header}>
-          <Text style={styles.subTitle}>PROFILE</Text>
-          <Text style={styles.mainTitle}>Your preferences</Text>
+        <ScreenHeader eyebrow="Profile" title="Your preferences" />
+
+        <View style={styles.profileCard}>
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>{(fullProfile.name || 'U').charAt(0).toUpperCase()}</Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.profileName}>{fullProfile.name || 'User'}</Text>
+            <Text style={styles.profileMeta}>{activityLevel} · {goals.length} {goals.length === 1 ? 'goal' : 'goals'}</Text>
+          </View>
         </View>
 
         <View style={styles.cardSection}>
-          <Text style={styles.sectionLabel}>LANGUAGE</Text>
+          <Text style={styles.sectionLabel}>Language</Text>
           <View style={styles.languageRow}>
-            <TouchableOpacity 
-              style={[styles.langButton, language === 'English' ? styles.langButtonActive : styles.langButtonInactive]}
-              onPress={() => setLanguage('English')}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.langIcon}>🇬🇧</Text>
-              <Text style={[styles.langText, language === 'English' && styles.textWhite]}>English</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity 
-              style={[styles.langButton, language === 'Português' ? styles.langButtonActive : styles.langButtonInactive]}
-              onPress={() => setLanguage('Português')}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.langIcon}>🇵🇹</Text>
-              <Text style={[styles.langText, language === 'Português' && styles.textWhite]}>Português</Text>
-            </TouchableOpacity>
+            {[
+              { id: 'English', flag: '🇬🇧' },
+              { id: 'Português', flag: '🇵🇹' },
+            ].map(lang => {
+              const isSelected = language === lang.id;
+              return (
+                <TouchableOpacity 
+                  key={lang.id}
+                  style={[styles.langButton, isSelected && styles.langButtonActive]}
+                  onPress={() => setLanguage(lang.id)}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.langIcon}>{lang.flag}</Text>
+                  <Text style={[styles.langText, isSelected && styles.textOnDark]}>{lang.id}</Text>
+                </TouchableOpacity>
+              );
+            })}
           </View>
         </View>
 
@@ -104,85 +115,57 @@ export default function ProfileScreen() {
           activeOpacity={0.8}
         >
           <View style={styles.accordionTitleRow}>
-            <Text style={styles.targetIcon}>🎯</Text>
-            <Text style={styles.accordionTitle}>Edit My Goals</Text>
+            <View style={styles.accordionIcon}>
+              <Ionicons name="flag-outline" size={20} color={colors.forest} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.accordionTitle}>Edit my goals</Text>
+              <Text style={styles.accordionSubtitle}>Goals, activity and explanation depth</Text>
+            </View>
+            <Ionicons name={isGoalsExpanded ? 'chevron-up' : 'chevron-down'} size={20} color={colors.textMuted} />
           </View>
         </TouchableOpacity>
 
         {isGoalsExpanded && (
           <View style={styles.accordionContent}>
 
-            <Text style={styles.sectionLabelSmall}>MY GOALS</Text>
+            <Text style={styles.sectionLabelSmall}>My goals</Text>
             <View style={styles.optionsList}>
-              {[
-                { id: 'Eat more balanced meals', icon: '🥗' },
-                { id: 'Build muscle', icon: '💪' },
-                { id: 'Lose body fat', icon: '⚖️' },
-                { id: 'Feel fuller', icon: '🥣' },
-                { id: 'Understand nutrition better', icon: '🧠' }
-              ].map(item => {
-                const isSelected = goals.includes(item.id);
-                return (
-                  <TouchableOpacity 
-                    key={item.id}
-                    style={[styles.optionCard, isSelected && styles.cardActive]}
-                    onPress={() => toggleGoal(item.id)}
-                    activeOpacity={0.8}
-                  >
-                    <Text style={styles.optionIcon}>{item.icon}</Text>
-                    <Text style={[styles.optionText, isSelected && styles.textWhite]}>{item.id}</Text>
-                    {isSelected && <Text style={styles.checkIcon}>✓</Text>}
-                  </TouchableOpacity>
-                );
-              })}
+              {GOAL_OPTIONS.map(item => (
+                <OptionCard
+                  key={item.id}
+                  label={item.id}
+                  icon={item.icon}
+                  selected={goals.includes(item.id)}
+                  onPress={() => toggleGoal(item.id)}
+                />
+              ))}
             </View>
 
-            <Text style={styles.sectionLabelSmall}>ACTIVITY LEVEL</Text>
+            <Text style={styles.sectionLabelSmall}>Activity level</Text>
             <View style={styles.optionsList}>
-              {[
-                { id: 'Mostly sedentary', icon: '🌱' },
-                { id: 'Lightly active', icon: '🚶' },
-                { id: 'Active', icon: '🏋️' },
-                { id: 'Very active', icon: '🔥' },
-                { id: 'Highly active', icon: '🏆' }
-              ].map(item => {
-                const isSelected = activityLevel === item.id;
-                return (
-                  <TouchableOpacity 
-                    key={item.id}
-                    style={[styles.optionCard, isSelected && styles.cardActive]}
-                    onPress={() => setActivityLevel(item.id)}
-                    activeOpacity={0.8}
-                  >
-                    <Text style={styles.optionIcon}>{item.icon}</Text>
-                    <Text style={[styles.optionText, isSelected && styles.textWhite]}>{item.id}</Text>
-                    {isSelected && <Text style={styles.checkIcon}>✓</Text>}
-                  </TouchableOpacity>
-                );
-              })}
+              {ACTIVITY_OPTIONS.map(item => (
+                <OptionCard
+                  key={item.id}
+                  label={item.id}
+                  icon={item.icon}
+                  selected={activityLevel === item.id}
+                  onPress={() => setActivityLevel(item.id)}
+                />
+              ))}
             </View>
 
-            <Text style={styles.sectionLabelSmall}>EXPLANATION DEPTH</Text>
+            <Text style={styles.sectionLabelSmall}>Explanation depth</Text>
             <View style={styles.optionsList}>
-              {[
-                { id: 'Keep it simple', icon: '⚡' },
-                { id: 'Give me some context', icon: '💬' },
-                { id: 'Give me the hidden details', icon: '🔍' }
-              ].map(item => {
-                const isSelected = explanationDepth === item.id;
-                return (
-                  <TouchableOpacity 
-                    key={item.id}
-                    style={[styles.optionCard, isSelected && styles.cardActive]}
-                    onPress={() => setExplanationDepth(item.id)}
-                    activeOpacity={0.8}
-                  >
-                    <Text style={styles.optionIcon}>{item.icon}</Text>
-                    <Text style={[styles.optionText, isSelected && styles.textWhite]}>{item.id}</Text>
-                    {isSelected && <Text style={styles.checkIcon}>✓</Text>}
-                  </TouchableOpacity>
-                );
-              })}
+              {DEPTH_OPTIONS.map(item => (
+                <OptionCard
+                  key={item.id}
+                  label={item.id}
+                  icon={item.icon}
+                  selected={explanationDepth === item.id}
+                  onPress={() => setExplanationDepth(item.id)}
+                />
+              ))}
             </View>
 
           </View>
@@ -193,55 +176,82 @@ export default function ProfileScreen() {
       </ScrollView>
 
       <View style={styles.stickyFooter}>
-        <TouchableOpacity 
-          style={styles.saveButton} 
-          onPress={handleSave} 
-          disabled={isSaving}
-          activeOpacity={0.9}
-        >
-          <Text style={styles.saveButtonText}>{isSaving ? 'Saving...' : 'Save changes'}</Text>
-        </TouchableOpacity>
+        <Button title={isSaving ? 'Saving...' : 'Save changes'} onPress={handleSave} disabled={isSaving} />
       </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#FFFBF5' },
+  container: { flex: 1, backgroundColor: colors.background },
   scroll: { paddingHorizontal: 24, paddingTop: 20 },
+
+  profileCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.surface,
+    borderRadius: radius.xl,
+    padding: 18,
+    gap: 14,
+    marginBottom: 16,
+    ...shadow,
+  },
+  avatar: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: colors.forest,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: { fontFamily: fonts.bold, fontSize: 22, color: colors.onDark },
+  profileName: { ...type.heading },
+  profileMeta: { ...type.caption, marginTop: 2 },
   
-  header: { marginBottom: 30 },
-  subTitle: { fontSize: 12, fontWeight: '800', color: '#508933', marginBottom: 4, letterSpacing: 1, textTransform: 'uppercase' },
-  mainTitle: { fontSize: 34, fontWeight: '900', color: '#1B3113', fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif' },
-  
-  cardSection: { backgroundColor: '#F1F7EE', borderRadius: 20, padding: 20, marginBottom: 20 },
-  sectionLabel: { fontSize: 12, fontWeight: '800', color: '#739561', marginBottom: 16, letterSpacing: 1 },
+  cardSection: { backgroundColor: colors.mint, borderRadius: radius.xl, padding: 18, marginBottom: 16 },
+  sectionLabel: { ...type.eyebrow, marginBottom: 14 },
   
   languageRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
-  langButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 16, borderRadius: 16 },
-  langButtonInactive: { backgroundColor: '#FFFFFF' },
-  langButtonActive: { backgroundColor: '#2E5316' },
-  langIcon: { fontSize: 20, marginRight: 8 },
-  langText: { fontSize: 15, fontWeight: '700', color: '#1B3113' },
+  langButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
+  },
+  langButtonActive: { backgroundColor: colors.forest },
+  langIcon: { fontSize: 18, marginRight: 8 },
+  langText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text },
+  textOnDark: { color: colors.onDark },
   
-  accordionHeader: { backgroundColor: '#F1F7EE', borderRadius: 20, padding: 20, marginBottom: 20 },
-  accordionHeaderExpanded: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0, marginBottom: 0 },
-  accordionTitleRow: { flexDirection: 'row', alignItems: 'center' },
-  targetIcon: { fontSize: 24, marginRight: 12 },
-  accordionTitle: { fontSize: 16, fontWeight: '800', color: '#1B3113' },
+  accordionHeader: { backgroundColor: colors.surface, borderRadius: radius.xl, padding: 18, marginBottom: 16, ...shadow },
+  accordionHeaderExpanded: { marginBottom: 0 },
+  accordionTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  accordionIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: colors.mint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  accordionTitle: { fontFamily: fonts.semibold, fontSize: 16, color: colors.text },
+  accordionSubtitle: { ...type.caption, marginTop: 2 },
   
-  accordionContent: { backgroundColor: '#FFFBF5', paddingVertical: 20 },
-  sectionLabelSmall: { fontSize: 12, fontWeight: '800', color: '#739561', marginBottom: 12, letterSpacing: 1, marginTop: 10 },
-  optionsList: { gap: 12, marginBottom: 24 },
-  
-  optionCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#F1F7EE', borderRadius: 16, padding: 20 },
-  cardActive: { backgroundColor: '#2E5316', borderColor: '#2E5316' },
-  optionIcon: { fontSize: 24, marginRight: 16 },
-  optionText: { fontSize: 16, fontWeight: '700', color: '#1B3113', flex: 1 },
-  textWhite: { color: '#FFFFFF' },
-  checkIcon: { color: '#FFF', fontSize: 14, fontWeight: '900' },
+  accordionContent: { paddingVertical: 20 },
+  sectionLabelSmall: { ...type.eyebrow, marginBottom: 12, marginTop: 4 },
+  optionsList: { gap: 10, marginBottom: 24 },
 
-  stickyFooter: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: 24, paddingBottom: Platform.OS === 'ios' ? 30 : 20, paddingTop: 10, backgroundColor: 'rgba(255, 251, 245, 0.9)' },
-  saveButton: { backgroundColor: '#2E5316', paddingVertical: 18, borderRadius: 20, alignItems: 'center' },
-  saveButtonText: { color: '#FFFFFF', fontSize: 16, fontWeight: 'bold' }
+  stickyFooter: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    paddingHorizontal: 24,
+    paddingBottom: Platform.OS === 'ios' ? 24 : 16,
+    paddingTop: 10,
+    backgroundColor: 'rgba(250, 246, 238, 0.94)',
+  },
 });

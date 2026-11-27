@@ -6,9 +6,7 @@ import {
   TextInput, 
   TouchableOpacity, 
   ActivityIndicator, 
-  ScrollView, 
-  Platform, 
-  Button 
+  ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -16,6 +14,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, NavigationProp } from '@react-navigation/native';
 import { analyzeFood } from '../api';
 import { getUserProfile } from '../storage';
+import { Button, ScreenHeader } from '../components/ui';
+import { colors, fonts, macroColors, radius, shadow, type } from '../theme';
 
 type RootStackParamList = {
   ProductOverview: {
@@ -202,11 +202,15 @@ export default function LogFoodScreen() {
   if (isScanning) {
     if (!permission?.granted) {
       return (
-        <View style={styles.cameraContainer}>
-          <Text style={styles.cameraText}>Permission needed for camera</Text>
-          <Button onPress={requestPermission} title="Grant Permission" />
-          <Button onPress={() => setIsScanning(false)} title="Cancel" color="red" />
-        </View>
+        <SafeAreaView style={styles.permissionContainer}>
+          <View style={styles.permissionIcon}>
+            <Ionicons name="camera-outline" size={32} color={colors.forest} />
+          </View>
+          <Text style={[type.title, { textAlign: 'center' }]}>Camera access</Text>
+          <Text style={styles.permissionText}>Prism needs your camera to read product barcodes.</Text>
+          <Button title="Allow camera" onPress={requestPermission} style={styles.permissionButton} />
+          <Button title="Cancel" variant="secondary" onPress={() => setIsScanning(false)} style={styles.permissionButton} />
+        </SafeAreaView>
       );
     }
     return (
@@ -216,54 +220,30 @@ export default function LogFoodScreen() {
           barcodeScannerSettings={{ barcodeTypes: ["ean13", "ean8", "upc_a", "upc_e"] }} 
           onBarcodeScanned={({ data }) => fetchProductData(data)} 
         />
+        <View style={styles.cameraFrameWrap} pointerEvents="none">
+          <View style={styles.cameraFrame} />
+          <Text style={styles.cameraHint}>Line up the barcode inside the frame</Text>
+        </View>
         <View style={styles.cameraOverlay}>
-          <Button title="Cancel Scan" onPress={() => setIsScanning(false)} color="#fff" />
+          <Button title="Cancel scan" variant="secondary" icon="close" iconPosition="left" onPress={() => setIsScanning(false)} />
         </View>
       </View>
     );
   }
 
-  const MacroCard = ({ title, color, unit, value, onChange }: any) => (
-    <View style={styles.macroCard}>
-      <View style={styles.macroHeader}>
-        <View style={[styles.dot, { backgroundColor: color }]} />
-        <Text style={styles.macroTitle}>{title}</Text>
-      </View>
-      <View style={styles.macroInputRow}>
-        <TextInput 
-          style={styles.macroInput} 
-          keyboardType="numeric" 
-          value={value} 
-          onChangeText={onChange} 
-          placeholder="0" 
-          placeholderTextColor="#A0B298" 
-        />
-        <View style={styles.unitContainer}>
-          <View style={styles.arrowsContainer}>
-            <Text style={styles.arrowIcon}>▴</Text>
-            <Text style={styles.arrowIcon}>▾</Text>
-          </View>
-          <Text style={styles.macroUnit}>{unit}</Text>
-        </View>
-      </View>
-    </View>
-  );
-
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         
-        <View style={styles.header}>
-          <Text style={styles.subTitle}>LOG FOOD</Text>
-          <Text style={styles.mainTitle}>What did you eat?</Text>
-        </View>
+        <ScreenHeader eyebrow="Log food" title="What did you eat?" />
 
         {isFromBarcode ? (
           <View style={styles.scannedContainer}>
             <View style={styles.scannedHeaderRow}>
-              <Text style={styles.macroTitle}>SCANNED PRODUCT</Text>
-              <TouchableOpacity onPress={resetForm} activeOpacity={0.7}>
-                <Text style={styles.discardText}>✕ Discard</Text>
+              <Text style={styles.fieldLabel}>Scanned product</Text>
+              <TouchableOpacity onPress={resetForm} activeOpacity={0.7} style={styles.discardButton}>
+                <Ionicons name="close" size={14} color={colors.danger} />
+                <Text style={styles.discardText}>Discard</Text>
               </TouchableOpacity>
             </View>
 
@@ -272,47 +252,57 @@ export default function LogFoodScreen() {
               value={foodName} 
               onChangeText={setFoodName} 
               placeholder="Product Name" 
-              placeholderTextColor="#A0B298"
+              placeholderTextColor={colors.textFaint}
             />
 
             <View style={[styles.grid, { marginTop: 16 }]}>
-              <MacroCard title="CALORIES" color="#F08C36" unit="kcal" value={calories} onChange={setCalories} />
-              <MacroCard title="PROTEIN" color="#2E5316" unit="g" value={protein} onChange={setProtein} />
-              <MacroCard title="CARBS" color="#E8B83A" unit="g" value={carbs} onChange={setCarbs} />
-              <MacroCard title="FAT" color="#DB544B" unit="g" value={fat} onChange={setFat} />
+              <MacroCard title="Calories" color={macroColors.calories} unit="kcal" value={calories} onChange={setCalories} />
+              <MacroCard title="Protein" color={macroColors.protein} unit="g" value={protein} onChange={setProtein} />
+              <MacroCard title="Carbs" color={macroColors.carbs} unit="g" value={carbs} onChange={setCarbs} />
+              <MacroCard title="Fat" color={macroColors.fat} unit="g" value={fat} onChange={setFat} />
             </View>
 
-            <View style={styles.ingredientsSection}>
-              <Text style={styles.macroTitle}>INGREDIENTS</Text>
+            <View style={styles.formCard}>
+              <Text style={styles.fieldLabel}>Ingredients</Text>
               <TextInput 
-                style={[styles.textInputFull, { marginTop: 12 }]} 
+                style={styles.textInputFull} 
                 value={ingredients} 
                 onChangeText={setIngredients} 
                 placeholder="No ingredients found" 
-                placeholderTextColor="#A0B298"
+                placeholderTextColor={colors.textFaint}
+                multiline
               />
             </View>
           </View>
         ) : (
           <>
-            <TouchableOpacity style={styles.scanButton} onPress={() => setIsScanning(true)} activeOpacity={0.85}>
-              <Text style={styles.scanButtonText}>📷 Scan barcode</Text>
+            <TouchableOpacity style={styles.scanCard} onPress={() => setIsScanning(true)} activeOpacity={0.88}>
+              <View style={styles.scanIcon}>
+                <Ionicons name="barcode-outline" size={30} color={colors.forest} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.scanTitle}>Scan a barcode</Text>
+                <Text style={styles.scanSubtitle}>Point your camera at any packaged food.</Text>
+              </View>
+              <Ionicons name="arrow-forward" size={22} color={colors.onDark} />
             </TouchableOpacity>
 
-            <TouchableOpacity style={styles.manualToggleButton} onPress={() => setIsManualExpanded(!isManualExpanded)} activeOpacity={0.7}>
-              <Text style={styles.manualToggleText}>✏️ Enter manually  <Text style={styles.toggleArrow}>{isManualExpanded ? '▲' : '▼'}</Text></Text>
+            <TouchableOpacity style={styles.manualToggleButton} onPress={() => setIsManualExpanded(!isManualExpanded)} activeOpacity={0.8}>
+              <Ionicons name="create-outline" size={18} color={colors.forest} />
+              <Text style={styles.manualToggleText}>Enter manually</Text>
+              <Ionicons name={isManualExpanded ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} />
             </TouchableOpacity>
 
             {isManualExpanded && (
               <View>
-                <View style={styles.ingredientsSection}>
-                  <Text style={styles.macroTitle}>FOOD NAME</Text>
+                <View style={styles.formCard}>
+                  <Text style={styles.fieldLabel}>Food name</Text>
                   <TextInput 
                     style={styles.textInputFull} 
                     value={foodName} 
                     onChangeText={setFoodName} 
                     placeholder="e.g. Greek Yogurt, Apple" 
-                    placeholderTextColor="#A0B298"
+                    placeholderTextColor={colors.textFaint}
                   />
                   
                   <TouchableOpacity 
@@ -321,7 +311,7 @@ export default function LogFoodScreen() {
                     activeOpacity={0.7}
                   >
                     <View style={[styles.checkbox, unknownMacros && styles.checkboxActive]}>
-                      {unknownMacros && <Ionicons name="checkmark" size={14} color="#FFF" />}
+                      {unknownMacros && <Ionicons name="checkmark" size={14} color={colors.onDark} />}
                     </View>
                     <Text style={styles.checkboxLabel}>I don't know the macros</Text>
                   </TouchableOpacity>
@@ -330,27 +320,28 @@ export default function LogFoodScreen() {
                 {!unknownMacros && (
                   <>
                     <View style={styles.grid}>
-                      <MacroCard title="CALORIES" color="#F08C36" unit="kcal" value={calories} onChange={setCalories} />
-                      <MacroCard title="PROTEIN" color="#2E5316" unit="g" value={protein} onChange={setProtein} />
-                      <MacroCard title="CARBS" color="#E8B83A" unit="g" value={carbs} onChange={setCarbs} />
-                      <MacroCard title="FAT" color="#DB544B" unit="g" value={fat} onChange={setFat} />
+                      <MacroCard title="Calories" color={macroColors.calories} unit="kcal" value={calories} onChange={setCalories} />
+                      <MacroCard title="Protein" color={macroColors.protein} unit="g" value={protein} onChange={setProtein} />
+                      <MacroCard title="Carbs" color={macroColors.carbs} unit="g" value={carbs} onChange={setCarbs} />
+                      <MacroCard title="Fat" color={macroColors.fat} unit="g" value={fat} onChange={setFat} />
                     </View>
 
-                    <View style={styles.ingredientsSection}>
-                      <Text style={styles.macroTitle}>INGREDIENTS</Text>
+                    <View style={styles.formCard}>
+                      <Text style={styles.fieldLabel}>Ingredients</Text>
                       <TextInput 
-                        style={[styles.textInputFull, { marginTop: 12 }]} 
+                        style={styles.textInputFull} 
                         value={ingredients} 
                         onChangeText={setIngredients} 
                         placeholder="e.g. Brown rice, 150g" 
-                        placeholderTextColor="#A0B298"
+                        placeholderTextColor={colors.textFaint}
                       />
                     </View>
                   </>
                 )}
 
                 <TouchableOpacity style={styles.resetButton} onPress={resetForm} activeOpacity={0.7}>
-                  <Text style={styles.resetButtonText}>↻ Clear Fields</Text>
+                  <Ionicons name="refresh" size={14} color={colors.textMuted} />
+                  <Text style={styles.resetButtonText}>Clear fields</Text>
                 </TouchableOpacity>
 
               </View>
@@ -358,19 +349,18 @@ export default function LogFoodScreen() {
           </>
         )}
 
-        <TouchableOpacity style={styles.exploreButton} onPress={handleAnalyze} disabled={loading} activeOpacity={0.9}>
-          {loading ? (
-            <ActivityIndicator color="#fff" />
-          ) : (
-            <Text style={styles.exploreButtonText}>
-              {unknownMacros ? 'Search & Explore 🔍' : 'Explore a food'}
-            </Text>
-          )}
-        </TouchableOpacity>
+        <Button
+          title={unknownMacros ? 'Search & explore' : 'Explore this food'}
+          icon={unknownMacros ? 'search' : 'arrow-forward'}
+          onPress={handleAnalyze}
+          loading={loading}
+          style={styles.exploreButton}
+        />
 
         {error && (
           <View style={styles.errorBox}>
-            <Text style={styles.errorText}>⚠️ {error}</Text>
+            <Ionicons name="alert-circle" size={18} color={colors.danger} />
+            <Text style={styles.errorText}>{error}</Text>
           </View>
         )}
 
@@ -379,51 +369,164 @@ export default function LogFoodScreen() {
   );
 }
 
+// Defined outside the screen so its TextInput keeps focus while the screen re-renders
+function MacroCard({ title, color, unit, value, onChange }: {
+  title: string;
+  color: string;
+  unit: string;
+  value: string;
+  onChange: (text: string) => void;
+}) {
+  return (
+    <View style={styles.macroCard}>
+      <View style={styles.macroHeader}>
+        <View style={[styles.dot, { backgroundColor: color }]} />
+        <Text style={type.label}>{title}</Text>
+      </View>
+      <View style={styles.macroInputRow}>
+        <TextInput 
+          style={styles.macroInput} 
+          keyboardType="numeric" 
+          value={value} 
+          onChangeText={onChange} 
+          placeholder="0" 
+          placeholderTextColor={colors.textFaint} 
+        />
+        <Text style={styles.macroUnit}>{unit}</Text>
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#FFFBF5' },
+  container: { flex: 1, backgroundColor: colors.background },
   scroll: { paddingHorizontal: 24, paddingTop: 20, paddingBottom: 40 },
-  header: { marginBottom: 24 },
-  subTitle: { fontSize: 12, fontWeight: '800', color: '#508933', marginBottom: 4, letterSpacing: 1 },
-  mainTitle: { fontSize: 34, fontWeight: '900', color: '#1B3113', fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif' },
   
-  scanButton: { backgroundColor: '#2E5316', paddingVertical: 18, borderRadius: 20, alignItems: 'center', marginBottom: 16 },
-  scanButtonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
-  manualToggleButton: { backgroundColor: '#F8FCF5', borderWidth: 1, borderColor: '#DDF0CF', paddingVertical: 14, borderRadius: 20, alignItems: 'center', justifyContent: 'center', marginBottom: 24 },
-  manualToggleText: { color: '#4B7B2E', fontSize: 14, fontWeight: '700' },
-  toggleArrow: { color: '#A0B298', fontSize: 10 },
+  scanCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.forest,
+    borderRadius: radius.xl,
+    padding: 20,
+    gap: 16,
+    marginBottom: 14,
+    ...shadow,
+  },
+  scanIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.mint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scanTitle: { fontFamily: fonts.semibold, fontSize: 17, color: colors.onDark },
+  scanSubtitle: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colors.onDarkMuted, marginTop: 3 },
+
+  manualToggleButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: colors.surface,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    paddingVertical: 14,
+    borderRadius: radius.pill,
+    marginBottom: 20,
+  },
+  manualToggleText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.forest },
   
-  scannedContainer: { marginBottom: 10 },
-  scannedHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-  discardText: { color: '#DB544B', fontSize: 13, fontWeight: '700' },
+  scannedContainer: { marginBottom: 6 },
+  scannedHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  discardButton: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  discardText: { fontFamily: fonts.semibold, color: colors.danger, fontSize: 13 },
 
-  textInputFull: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#DDF0CF', borderRadius: 12, padding: 14, fontSize: 15, color: '#1B3113', marginTop: 8 },
-  checkboxRow: { flexDirection: 'row', alignItems: 'center', marginTop: 16, marginBottom: 4 },
-  checkbox: { width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: '#DDF0CF', alignItems: 'center', justifyContent: 'center', marginRight: 10, backgroundColor: '#FFF' },
-  checkboxActive: { backgroundColor: '#2E5316', borderColor: '#2E5316' },
-  checkboxLabel: { fontSize: 14, color: '#4B7B2E', fontWeight: '700' },
+  fieldLabel: { ...type.eyebrow },
+  textInputFull: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    fontFamily: fonts.regular,
+    fontSize: 15,
+    color: colors.text,
+    marginTop: 10,
+  },
+  checkboxRow: { flexDirection: 'row', alignItems: 'center', marginTop: 16 },
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 7,
+    borderWidth: 1.5,
+    borderColor: colors.sage,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+    backgroundColor: colors.surface,
+  },
+  checkboxActive: { backgroundColor: colors.forest, borderColor: colors.forest },
+  checkboxLabel: { fontFamily: fonts.medium, fontSize: 14, color: colors.text },
 
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginBottom: 10 },
-  macroCard: { width: '48%', backgroundColor: '#F1F7EE', borderRadius: 16, padding: 16, marginBottom: 16 },
-  macroHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginBottom: 2 },
+  macroCard: {
+    width: '48%',
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: 16,
+    marginBottom: 14,
+    ...shadow,
+  },
+  macroHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
   dot: { width: 8, height: 8, borderRadius: 4, marginRight: 8 },
-  macroTitle: { fontSize: 12, fontWeight: '700', color: '#4B7B2E', letterSpacing: 0.5 },
   macroInputRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
-  macroInput: { fontSize: 32, fontWeight: '700', color: '#607952', fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif', padding: 0, flex: 1 },
-  unitContainer: { flexDirection: 'row', alignItems: 'center' },
-  arrowsContainer: { marginRight: 4, justifyContent: 'center', backgroundColor: '#E4ECE0', paddingHorizontal: 4, paddingVertical: 2, borderRadius: 4 },
-  arrowIcon: { fontSize: 8, color: '#607952', lineHeight: 8 },
-  macroUnit: { fontSize: 12, fontWeight: '700', color: '#A0B298' },
-  ingredientsSection: { backgroundColor: '#F1F7EE', borderRadius: 16, padding: 16, marginBottom: 10 },
+  macroInput: { fontFamily: fonts.bold, fontSize: 26, color: colors.text, padding: 0, flex: 1 },
+  macroUnit: { fontFamily: fonts.medium, fontSize: 13, color: colors.textFaint },
+  formCard: { backgroundColor: colors.cream, borderRadius: radius.lg, padding: 16, marginBottom: 14 },
   
-  resetButton: { paddingVertical: 12, alignItems: 'center', marginBottom: 8 },
-  resetButtonText: { color: '#A0B298', fontSize: 14, fontWeight: '700' },
+  resetButton: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, paddingVertical: 10, marginBottom: 6 },
+  resetButtonText: { fontFamily: fonts.medium, color: colors.textMuted, fontSize: 14 },
 
-  exploreButton: { backgroundColor: '#EF7E22', paddingVertical: 18, borderRadius: 30, alignItems: 'center', marginTop: 10, shadowColor: '#EF7E22', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.4, shadowRadius: 15, elevation: 10 },
-  exploreButtonText: { color: '#FFFFFF', fontSize: 18, fontWeight: 'bold' },
-  errorBox: { marginTop: 10, padding: 16, backgroundColor: '#FDF3F2', borderWidth: 1, borderColor: '#FAD5D2', borderRadius: 16, marginBottom: 20 },
-  errorText: { color: '#DB544B', textAlign: 'center', fontWeight: '700', fontSize: 14 },
+  exploreButton: { marginTop: 8 },
+  errorBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 14,
+    padding: 16,
+    backgroundColor: colors.dangerSoft,
+    borderWidth: 1,
+    borderColor: colors.dangerBorder,
+    borderRadius: radius.md,
+    marginBottom: 20,
+  },
+  errorText: { flex: 1, fontFamily: fonts.medium, color: colors.danger, fontSize: 14, lineHeight: 20 },
   
-  cameraContainer: { flex: 1, justifyContent: 'center', backgroundColor: '#000' },
-  cameraText: { color: '#fff', textAlign: 'center', marginBottom: 20 },
-  cameraOverlay: { position: 'absolute', bottom: 50, left: 0, right: 0, alignItems: 'center' }
+  permissionContainer: { flex: 1, backgroundColor: colors.background, justifyContent: 'center', padding: 32 },
+  permissionIcon: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: colors.mint,
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'center',
+    marginBottom: 20,
+  },
+  permissionText: { ...type.caption, fontSize: 15, lineHeight: 22, textAlign: 'center', marginTop: 8, marginBottom: 28 },
+  permissionButton: { marginBottom: 12 },
+
+  cameraContainer: { flex: 1, backgroundColor: '#000' },
+  cameraFrameWrap: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
+  cameraFrame: {
+    width: '78%',
+    height: 170,
+    borderRadius: radius.lg,
+    borderWidth: 3,
+    borderColor: colors.mintStrong,
+  },
+  cameraHint: { fontFamily: fonts.medium, fontSize: 14, color: colors.onDark, marginTop: 18 },
+  cameraOverlay: { position: 'absolute', bottom: 56, left: 40, right: 40 },
 });
